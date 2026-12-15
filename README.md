@@ -5,7 +5,7 @@ EdgeFirst changes for Ezurio boards, one layer per silicon family. It sits on to
 | Layer | Collection | Depends on | Series | Boards |
 |-------|------------|------------|--------|--------|
 | `common/` | `edgefirst-ezurio-common` | `edgefirst-foundation` | scarthgap, walnascar | all |
-| `imx/` | `edgefirst-ezurio-imx` | `edgefirst-ezurio-common`, `edgefirst-imx`, `summit-som` | walnascar | Nitrogen SMARC i.MX 8M Plus and i.MX 95 (`edgefirst-ezurio-6.16.0.27`) |
+| `imx/` | `edgefirst-ezurio-imx` | `edgefirst-ezurio-common`, `edgefirst-imx`, `edgefirst-imx-ara2`, `summit-som` | walnascar | Nitrogen SMARC i.MX 8M Plus and i.MX 95 (`edgefirst-ezurio-6.16.0.27`) |
 | `mediatek/` | `edgefirst-ezurio-mediatek` | `edgefirst-ezurio-common`, `edgefirst-mediatek`, `boundary-layer` | scarthgap | Tungsten700 SMARC, MediaTek Genio 700 (`edgefirst-ezurio-tungsten-v25.1`) |
 
 ## common/
