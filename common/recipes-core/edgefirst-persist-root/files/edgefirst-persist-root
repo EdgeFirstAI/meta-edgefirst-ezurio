@@ -1,18 +1,46 @@
 #!/bin/sh
-# Bind-mounts /perm/root over /root, copying the image's /root to
-# /perm/root the first time.
+# Bind-mounts /perm/root over root's home directory. The first time, fills
+# /perm/root from the image's home directory and then from the home directory
+# in the other slot's rootfs_data overlay, when there is one.
 
 set -e
 
+home=@ROOT_HOME@
 dir=/perm/root
+
+other_slot_data() {
+    (
+        # shellcheck source=/dev/null
+        . /usr/sbin/boot-rootfs.sh
+        getSide
+        if [ "$bootside" = a ]; then bootside=b; else bootside=a; fi
+        getPart rootfs_data
+    ) 2>/dev/null || true
+}
+
+copy_other_slot_home() {
+    part=$(other_slot_data)
+    [ -n "$part" ] && [ -b "/dev/$part" ] || return 0
+    mnt=$(mktemp -d)
+    if mount -o ro "/dev/$part" "$mnt" 2>/dev/null; then
+        if [ -d "$mnt/upper$home" ]; then
+            cp -a "$mnt/upper$home/." "$1/" || true
+            find "$1" -type c -exec rm -f {} + || true
+        fi
+        umount "$mnt"
+    fi
+    rmdir "$mnt"
+}
 
 if [ ! -d "$dir" ]; then
     rm -rf "$dir.new"
-    cp -a /root "$dir.new"
+    cp -a "$home" "$dir.new"
+    copy_other_slot_home "$dir.new"
+    chmod 0700 "$dir.new"
     sync
     mv "$dir.new" "$dir"
     sync
 fi
 
-mount --bind "$dir" /root
-mount -o remount,bind,exec /root
+mount --bind "$dir" "$home"
+mount -o remount,bind,exec "$home"

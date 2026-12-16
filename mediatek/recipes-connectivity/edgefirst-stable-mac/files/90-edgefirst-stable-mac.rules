@@ -1,1 +1,1 @@
-ACTION=="add", SUBSYSTEM=="net", ATTR{addr_assign_type}=="1", RUN+="/usr/sbin/edgefirst-stable-mac $name"
+ACTION=="add", SUBSYSTEM=="net", KERNELS=="11021000.ethernet", ATTR{addr_assign_type}=="1", RUN+="/usr/sbin/edgefirst-stable-mac $name"

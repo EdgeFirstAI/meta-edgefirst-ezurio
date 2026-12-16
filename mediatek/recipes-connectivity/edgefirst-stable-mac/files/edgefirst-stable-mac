@@ -1,7 +1,8 @@
 #!/bin/sh
 # Gives a network interface whose address the kernel chose at random a stable,
 # locally administered unicast address derived from the eMMC CID and the
-# interface's device path. Interfaces with any other address are left alone.
+# interface's device path. Interfaces with any other address, and interfaces
+# without a device, are left alone.
 #
 #   edgefirst-stable-mac IFACE
 #
@@ -21,6 +22,7 @@ for dev in "$sys"/block/mmcblk*/device; do
 done
 [ -n "$cid" ] || exit 0
 
+[ -e "$sys/class/net/$iface/device" ] || exit 0
 devpath=$(basename "$(readlink -f "$sys/class/net/$iface/device")")
 hash=$(printf '%s %s' "$cid" "$devpath" | sha256sum | cut -c1-12)
 first=$(( (0x$(echo "$hash" | cut -c1-2) & 0xfc) | 0x02 ))
