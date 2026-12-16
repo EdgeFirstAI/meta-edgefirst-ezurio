@@ -1,0 +1,23 @@
+From: Sébastien Taylor <sebastien@au-zone.com>
+Subject: [PATCH] tungsten-mt8390-smarc: find the Ethernet PHY by scanning the MDIO bus
+
+The KSZ9031 answers at MDIO address 7 after a power-on reset and at
+address 5 after a warm reset. Leave the PHY node without a reg property
+so the kernel scans the bus and binds the node to the PHY it finds.
+
+Upstream-Status: Pending
+Signed-off-by: Sébastien Taylor <sebastien@au-zone.com>
+---
+--- a/dts/tungsten-mt8390-smarc.dtsi
++++ b/dts/tungsten-mt8390-smarc.dtsi
+@@ -360,9 +360,8 @@
+ 		#address-cells = <1>;
+ 		#size-cells = <0>;
+ 
+-		ethernet_phy0: ethernet-phy@7 {
++		ethernet_phy0: ethernet-phy {
+ 			compatible = "ethernet-phy-ieee802.3-c22";
+-			reg = <0x7>;
+ 			interrupts-extended = <&pio 148 IRQ_TYPE_LEVEL_LOW>;
+ 		};
+ 	};

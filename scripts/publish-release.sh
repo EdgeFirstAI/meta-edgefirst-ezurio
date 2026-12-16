@@ -13,8 +13,8 @@
 #   edgefirst-ezurio.crt.pem                  Ezurio intermediate, for reference
 #   <machine>/latest.json                     the one mutable object
 #   <machine>/<version>/<name>.swu            SWUpdate package (fw_update)
-#   <machine>/<version>/<name>.wic.bz2        full media image
-#   <machine>/<version>/<name>.wic.bmap       block map for bmaptool
+#   <machine>/<version>/<name>.wic.bz2        full media image (i.MX machines)
+#   <machine>/<version>/<name>.wic.bmap       block map for bmaptool (i.MX machines)
 #   <machine>/<version>/SHA256SUMS
 #
 # Everything under <version>/ is immutable and cached for a year; a release is
@@ -43,7 +43,10 @@ INT_CRT="$CA_DIR/$VENDOR/edgefirst-$VENDOR.crt.pem"
 
 STEM="image-edgefirst-$MACHINE-$VERSION"
 PUBLISHED_STEM="edgefirst-yocto-$VENDOR-$MACHINE-$VERSION"
-EXTENSIONS=(swu wic.bz2 wic.bmap)
+case "$MACHINE" in
+    mt*) EXTENSIONS=(swu) ;;
+    *)   EXTENSIONS=(swu wic.bz2 wic.bmap) ;;
+esac
 
 for f in "$ROOT_CRT" "$INT_CRT"; do
     [ -f "$f" ] || { echo "missing $f" >&2; exit 1; }
@@ -84,6 +87,16 @@ for ext in "${EXTENSIONS[@]}"; do
 done
 
 VERSION_URL="$BASE_URL/$MACHINE/$VERSION"
+WIC_JSON=""
+if [ -n "${SHA[wic.bz2]:-}" ]; then
+    WIC_JSON="
+  \"wic\": {
+    \"url\": \"$VERSION_URL/$PUBLISHED_STEM.wic.bz2\",
+    \"bmap\": \"$VERSION_URL/$PUBLISHED_STEM.wic.bmap\",
+    \"sha256\": \"${SHA[wic.bz2]}\",
+    \"size\": ${SIZE[wic.bz2]}
+  },"
+fi
 cat > "$WORK/latest.json" <<JSON
 {
   "product": "$PRODUCT",
@@ -94,13 +107,7 @@ cat > "$WORK/latest.json" <<JSON
     "url": "$VERSION_URL/$PUBLISHED_STEM.swu",
     "sha256": "${SHA[swu]}",
     "size": ${SIZE[swu]}
-  },
-  "wic": {
-    "url": "$VERSION_URL/$PUBLISHED_STEM.wic.bz2",
-    "bmap": "$VERSION_URL/$PUBLISHED_STEM.wic.bmap",
-    "sha256": "${SHA[wic.bz2]}",
-    "size": ${SIZE[wic.bz2]}
-  },
+  },${WIC_JSON}
   "sha256sums": "$VERSION_URL/SHA256SUMS",
   "keyring": "$BASE_URL/edgefirst-root.crt.pem"
 }

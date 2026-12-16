@@ -4,21 +4,29 @@ EdgeFirst changes for Ezurio boards, one layer per silicon family. It sits on to
 
 | Layer | Collection | Depends on | Series | Boards |
 |-------|------------|------------|--------|--------|
-| `common/` | `edgefirst-ezurio-common` | `edgefirst-foundation` | scarthgap, walnascar | all |
+| `common/` | `edgefirst-ezurio-common` | `edgefirst-foundation`, `summit-som` | scarthgap, walnascar | all |
 | `imx/` | `edgefirst-ezurio-imx` | `edgefirst-ezurio-common`, `edgefirst-imx`, `edgefirst-imx-ara2`, `summit-som` | walnascar | Nitrogen SMARC i.MX 8M Plus and i.MX 95 (`edgefirst-ezurio-6.16.0.27`) |
-| `mediatek/` | `edgefirst-ezurio-mediatek` | `edgefirst-ezurio-common`, `edgefirst-mediatek`, `boundary-layer` | scarthgap | Tungsten700 SMARC, MediaTek Genio 700 (`edgefirst-ezurio-tungsten-v25.1`) |
+| `mediatek/` | `edgefirst-ezurio-mediatek` | `edgefirst-ezurio-common`, `edgefirst-mediatek`, `summit-som` | scarthgap | Tungsten700 SMARC, MediaTek Genio 700 (`edgefirst-ezurio-5.0.107.1`) |
 
 ## common/
 
-SWUpdate signing shared by every Ezurio board:
+The image, release identity and SWUpdate signing shared by every Ezurio board.
+
+`image-edgefirst` follows Ezurio's `image-summitsom-weston` and produces the same outputs with the same A/B SWUpdate layout: a `.swu` on every board, and on the i.MX boards also `.wic.bz2` and `.wic.bmap`. It replaces `packagegroup-summit-dvk` and `packagegroup-summit-camera` (which pull in all of GStreamer) with `packagegroup-edgefirst-runtime`, which each family layer defines. GStreamer, NNStreamer and ONNX are not installed.
+
+`edgefirst-persist-root` bind-mounts `/perm/root` over `/root` at boot, copying the image's `/root` there the first time, so root's home directory, including `~/.ssh/authorized_keys`, survives updates; an update otherwise resets everything under `/rw`.
+
+`summit-update` installs the EdgeFirst root certificate for SWUpdate on signed builds, and `os-release` names the image as an EdgeFirst build through Ezurio's machine overrides.
+
+Signing:
 
 - The signing variables: `EDGEFIRST_CERT_PATH` (the EdgeFirst CA directory the image trusts), `EDGEFIRST_SIGNING_CERT_PATH` (where the `.swu` signing material comes from; defaults to the same directory), `EDGEFIRST_SIGNING_VENDOR ?= "ezurio"` and `EDGEFIRST_SIGNING_LEAF`. With `EDGEFIRST_CERT_PATH` empty the build is an unsigned development image.
 - `edgefirst-swupdate-signing.bbclass`: an image inherits it to sign its `.swu` with the vendor leaf.
-- A `swupdate` append that builds signature checking in for signed builds, under `dynamic-layers/swupdate/` so the layer also parses where `meta-swupdate` is not in the build.
+- A `swupdate` append that builds signature checking in for signed builds, with CMS as the only signature algorithm, under `dynamic-layers/swupdate/` so the layer also parses where `meta-swupdate` is not in the build.
 
 ## imx/
 
-`image-edgefirst` follows Ezurio's `image-summitsom-weston` and produces the same outputs (`.wic.bz2`, `.wic.bmap`, `.swu`) with the same A/B SWUpdate layout. It replaces `packagegroup-summit-camera` (which pulls in all of GStreamer) with `packagegroup-edgefirst-runtime`: TFLite with the VX (i.MX 8M Plus) or Neutron (i.MX 95) delegate, V4L2 and libcamera, the Ara-2 runtime, `edgefirst-client` and `edgefirst-profiler`. GStreamer, NNStreamer and ONNX are not installed, and NXP's TFLite Python binding is left out.
+`packagegroup-edgefirst-runtime` for the Nitrogen SMARC boards: TFLite with the VX (i.MX 8M Plus) or Neutron (i.MX 95) delegate, V4L2 and libcamera, the Ara-2 runtime, `edgefirst-client` and `edgefirst-profiler`. NXP's TFLite Python binding is left out. An `image-edgefirst` append fails the i.MX 8M Plus build if the OpenVX EVIS kernel header is missing from the root filesystem.
 
 | Change | Reason |
 |---|---|
@@ -31,12 +39,18 @@ SWUpdate signing shared by every Ezurio board:
 
 The device-tree patches are applied by `do_patch:append`, because Ezurio copies its device trees over the kernel tree after the normal patch step. The Neutron driver patches come from `meta-edgefirst-imx`, selected by kernel version.
 
-`summit-update` installs the EdgeFirst root certificate for SWUpdate on signed builds, and `os-release` names the image as an EdgeFirst build through Ezurio's machine overrides.
-
 ## mediatek/
 
-Two U-Boot appends drop `gpu-mali.dtbo` from the Tungsten700 boot: Boundary's `boot.cmd` and `KERNEL_DEVICETREE_OVERLAYS_AUTOLOAD` ask for it, but MediaTek only builds that overlay for mt8365, and the GPU is enabled in the base device tree.
+`packagegroup-edgefirst-runtime` for the Tungsten SMARC boards: TFLite with the Neuron delegate and the NeuroPilot runtime, the Mali GPU with OpenCL, the MediaTek video codecs and camera ISP, `edgefirst-client` and `edgefirst-profiler`.
+
+| Change | Reason |
+|---|---|
+| `edgefirst-stable-mac` | A unit without a MAC address in its e-fuse gets a random address for the SoC Ethernet port from the kernel on every boot. A udev rule gives that port a stable, locally administered address derived from the eMMC CID and the port's device path, which survives updates and reinstalls; an e-fuse address is used unchanged. `10-edgefirst-soc-ethernet.link` matches only that port and sets `MACAddressPolicy=none`, because systemd's `persistent` policy in Ezurio's `99-default.link` would otherwise assign an address from the machine ID first, and the machine ID is regenerated when the board is reinstalled. Other interfaces keep Ezurio's policy; the carrier's USB Ethernet adapter reports its random address as permanent and gets a new one on every boot |
+| Ethernet PHY node without `reg` (`summit-device-trees`) | The KSZ9031 answers at MDIO address 7 after a power-on and at address 5 after a warm reset; with a fixed address the Ethernet port stays down after every reboot, including the one that ends an update. Without `reg`, the kernel scans the bus and binds the node to the PHY it finds |
+| `conf` in the U-Boot environment (`u-boot-summit-mt83xx`) | Ezurio ships the APUSYS and video codec nodes as overlays that U-Boot applies only when they are listed in `conf`. The default environment lists the DVK configuration with the `apusys` and `video` overlays; every update rewrites the environment, so it holds across updates |
+| `summit-set-mode` | Ezurio's overlay selector, which `packagegroup-summit-dvk` would bring in. `set-mode +hdmi` adds an overlay and `set-mode -hdmi` removes one, then reboots. `set-mode default` and `set-mode <overlay>` replace the whole list, which also drops `apusys` and `video` and with them the NPU and the hardware codecs. A selection lasts until the next update rewrites the environment |
+| `mt320-sdio-firmware` removed from Ezurio's combo radio packages | Ezurio's connectivity release 14.56.0.3 does not publish it, so the build cannot fetch it |
 
 ## Publishing
 
-`scripts/publish-release.sh` publishes a signed Nitrogen release to `repo.edgefirst.ai/ezurio`.
+`scripts/publish-release.sh` publishes a signed release to `repo.edgefirst.ai/ezurio`.

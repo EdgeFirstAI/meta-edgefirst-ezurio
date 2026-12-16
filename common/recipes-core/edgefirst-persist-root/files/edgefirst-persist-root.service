@@ -1,0 +1,14 @@
+[Unit]
+Description=Keep /root on the persistent partition
+DefaultDependencies=no
+ConditionPathIsMountPoint=/perm
+After=local-fs-pre.target
+Before=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/edgefirst-persist-root
+
+[Install]
+WantedBy=local-fs.target

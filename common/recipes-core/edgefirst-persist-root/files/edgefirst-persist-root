@@ -1,0 +1,18 @@
+#!/bin/sh
+# Bind-mounts /perm/root over /root, copying the image's /root to
+# /perm/root the first time.
+
+set -e
+
+dir=/perm/root
+
+if [ ! -d "$dir" ]; then
+    rm -rf "$dir.new"
+    cp -a /root "$dir.new"
+    sync
+    mv "$dir.new" "$dir"
+    sync
+fi
+
+mount --bind "$dir" /root
+mount -o remount,bind,exec /root
