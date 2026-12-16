@@ -1,45 +1,74 @@
 #!/bin/sh
 # Bind-mounts /perm/root over root's home directory. The first time, fills
-# /perm/root from the image's home directory and then from the home directory
-# in the other slot's rootfs_data overlay, when there is one.
+# /perm/root with root's home directory as the system in the other slot saw
+# it, or with the image's home directory when the other slot holds none. If
+# that copy fails, root's home stays in /rw for this boot and the copy is
+# tried again on the next boot.
 
 set -e
 
 home=@ROOT_HOME@
 dir=/perm/root
 
-other_slot_data() {
+other_slot_part() {
     (
         # shellcheck source=/dev/null
         . /usr/sbin/boot-rootfs.sh
         getSide
-        if [ "$bootside" = a ]; then bootside=b; else bootside=a; fi
-        getPart rootfs_data
+        if [ "$bootside" = a ]; then side=b; else side=a; fi
+        case "$1" in
+            rootfs) getPart "rootfs_$side" ;;
+            rootfs_data) bootside=$side; getPart rootfs_data ;;
+        esac
     ) 2>/dev/null || true
 }
 
-copy_other_slot_home() {
-    part=$(other_slot_data)
-    [ -n "$part" ] && [ -b "/dev/$part" ] || return 0
-    mnt=$(mktemp -d)
-    if mount -o ro "/dev/$part" "$mnt" 2>/dev/null; then
-        if [ -d "$mnt/upper$home" ]; then
-            cp -a "$mnt/upper$home/." "$1/" || true
-            find "$1" -type c -exec rm -f {} + || true
-        fi
-        umount "$mnt"
+copy_home() {
+    root=$(other_slot_part rootfs)
+    data=$(other_slot_part rootfs_data)
+    if [ -z "$root" ] || [ ! -b "/dev/$root" ]; then
+        cp -a "$home" "$1"
+        return
     fi
-    rmdir "$mnt"
+
+    tmp=$(mktemp -d)
+    mkdir "$tmp/ro" "$tmp/rw" "$tmp/merged"
+    rc=0
+    src=$tmp/ro
+    mount -o ro "/dev/$root" "$tmp/ro" || rc=1
+    if [ "$rc" = 0 ] && [ -n "$data" ] && [ -b "/dev/$data" ]; then
+        mount -o ro "/dev/$data" "$tmp/rw" || rc=1
+        if [ "$rc" = 0 ] && [ -d "$tmp/rw/upper" ]; then
+            mount -t overlay -o ro,lowerdir="$tmp/rw/upper:$tmp/ro" overlay "$tmp/merged" || rc=1
+            src=$tmp/merged
+        fi
+    fi
+    if [ "$rc" = 0 ]; then
+        if [ -d "$src$home" ]; then
+            cp -a "$src$home" "$1" || rc=1
+        else
+            cp -a "$home" "$1" || rc=1
+        fi
+    fi
+    for m in merged rw ro; do
+        ! mountpoint -q "$tmp/$m" || umount "$tmp/$m" || rc=1
+    done
+    rmdir "$tmp/merged" "$tmp/rw" "$tmp/ro" "$tmp" || true
+    return "$rc"
 }
 
 if [ ! -d "$dir" ]; then
     rm -rf "$dir.new"
-    cp -a "$home" "$dir.new"
-    copy_other_slot_home "$dir.new"
-    chmod 0700 "$dir.new"
-    sync
-    mv "$dir.new" "$dir"
-    sync
+    if copy_home "$dir.new"; then
+        chmod 0700 "$dir.new"
+        sync
+        mv "$dir.new" "$dir"
+        sync
+    else
+        rm -rf "$dir.new"
+        echo "edgefirst-persist-root: could not copy root's home from the other slot; keeping it in /rw for this boot" >&2
+        exit 0
+    fi
 fi
 
 mount --bind "$dir" "$home"
