@@ -16,6 +16,10 @@ The image, release identity and SWUpdate signing shared by every Ezurio board.
 
 `edgefirst-persist-root` bind-mounts `/perm/root` over root's home directory at boot, so it survives updates, including `~/.ssh/authorized_keys`; an update otherwise resets everything under `/rw`. The first boot of an image with it copies the current home directory to `/perm/root`, so the home directory from before the update that introduces it is not carried over. If that copy fails, root's home stays in `/rw` for that boot and the copy is tried again on the next boot.
 
+The `dropbear` append keeps the SSH host key in `/perm/etc/dropbear`, so SSH clients see the same key after an update. The first boot of an image with it creates a new key there.
+
+`image-edgefirst` also installs `bash`, `git`, `ldd` and `ldconfig`.
+
 `summit-update` installs the EdgeFirst root certificate for SWUpdate on signed builds, and `os-release` names the image as an EdgeFirst build through Ezurio's machine overrides.
 
 Signing:

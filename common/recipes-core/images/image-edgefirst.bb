@@ -13,4 +13,8 @@ IMAGE_INSTALL += "\
     packagegroup-summit-diag \
     packagegroup-edgefirst-runtime \
     edgefirst-persist-root \
+    bash \
+    git \
+    ldd \
+    ldconfig \
     "
