@@ -1,87 +1,23 @@
 #!/bin/sh
-# Bind-mounts /perm/root over root's home directory. The first time on an eMMC
-# installation, fills /perm/root with root's home directory as seen through the
-# other slot's root filesystem, that slot's /rw changes and the current slot's
-# /rw changes, in that order. Other installations use the current home
-# directory. If the copy fails, root's home stays in /rw for this boot and the
-# copy is tried again on the next boot.
+# Bind-mounts /perm/root over root's home directory, copying the current home
+# directory to /perm/root the first time. If that copy fails, root's home
+# stays in /rw for this boot and the copy is tried again on the next boot.
 
 set -e
 
 home=@ROOT_HOME@
 dir=/perm/root
-current_upper=/rw/upper
-
-root_dev_type() {
-    (
-        # shellcheck source=/dev/null
-        . /usr/sbin/boot-rootfs.sh
-        echo "${rootDevType:-}"
-    ) 2>/dev/null || true
-}
-
-other_slot_part() {
-    (
-        # shellcheck source=/dev/null
-        . /usr/sbin/boot-rootfs.sh
-        getSide
-        if [ "$bootside" = a ]; then side=b; else side=a; fi
-        case "$1" in
-            rootfs) getPart "rootfs_$side" ;;
-            rootfs_data) bootside=$side; getPart rootfs_data ;;
-        esac
-    ) 2>/dev/null || true
-}
-
-copy_slot_home() {
-    root=$(other_slot_part rootfs)
-    data=$(other_slot_part rootfs_data)
-    [ -n "$root" ] && [ -b "/dev/$root" ] || return 1
-    [ -n "$data" ] && [ -b "/dev/$data" ] || return 1
-
-    tmp=$(mktemp -d /run/edgefirst-persist-root.XXXXXX) || return 1
-    [ -n "$tmp" ] && [ -d "$tmp" ] || return 1
-    mkdir "$tmp/ro" "$tmp/rw" "$tmp/merged" || { rm -rf "$tmp"; return 1; }
-
-    rc=0
-    mount -o ro "/dev/$root" "$tmp/ro" || rc=1
-    [ "$rc" != 0 ] || mount -o ro "/dev/$data" "$tmp/rw" || rc=1
-    if [ "$rc" = 0 ]; then
-        lower=$tmp/ro
-        [ ! -d "$tmp/rw/upper" ] || lower=$tmp/rw/upper:$lower
-        [ ! -d "$current_upper" ] || lower=$current_upper:$lower
-        mount -t overlay -o ro,lowerdir="$lower" overlay "$tmp/merged" || rc=1
-    fi
-    if [ "$rc" = 0 ] && [ -d "$tmp/merged$home" ]; then
-        cp -a "$tmp/merged$home/." "$1/" || rc=1
-    fi
-
-    for m in merged rw ro; do
-        ! mountpoint -q "$tmp/$m" || umount "$tmp/$m" || rc=1
-    done
-    rmdir "$tmp/merged" "$tmp/rw" "$tmp/ro" "$tmp" || true
-    return "$rc"
-}
-
-copy_home() {
-    mkdir "$1" || return 1
-    case "$(root_dev_type)" in
-        MMC) copy_slot_home "$1" ;;
-        "") return 1 ;;
-        *) cp -a "$home/." "$1/" ;;
-    esac
-}
 
 if [ ! -d "$dir" ]; then
     rm -rf "$dir.new"
-    if copy_home "$dir.new"; then
+    if cp -a "$home" "$dir.new"; then
         chmod 0700 "$dir.new"
         sync
         mv "$dir.new" "$dir"
         sync
     else
         rm -rf "$dir.new"
-        echo "edgefirst-persist-root: could not copy root's home from the other slot; keeping it in /rw for this boot" >&2
+        echo "edgefirst-persist-root: could not copy root's home to $dir; keeping it in /rw for this boot" >&2
         exit 0
     fi
 fi
