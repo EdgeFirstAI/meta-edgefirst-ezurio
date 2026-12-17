@@ -69,9 +69,18 @@ openssl cms -verify -binary -inform DER -in "$WORK/sw-description.sig" \
     || { echo "signature on $SWU does not verify against $ROOT_CRT" >&2; cat "$WORK/verify.log" >&2; exit 1; }
 echo "==> $STEM.swu signature verifies against the EdgeFirst root"
 
-if ! $DRY_RUN && aws s3 ls "$BUCKET/$MACHINE/$VERSION/" --only-show-errors | grep -q .; then
-    echo "$VERSION is already published for $MACHINE; releases are immutable, publish a new PATCH" >&2
-    exit 1
+if ! $DRY_RUN; then
+    # aws s3 ls exits 1 for an empty prefix and higher for a failed listing.
+    LS_RC=0
+    LISTING="$(aws s3 ls "$BUCKET/$MACHINE/$VERSION/")" || LS_RC=$?
+    if [ "$LS_RC" -gt 1 ]; then
+        echo "cannot list $BUCKET/$MACHINE/$VERSION/ (aws exit $LS_RC)" >&2
+        exit 1
+    fi
+    if [ -n "$LISTING" ]; then
+        echo "$VERSION is already published for $MACHINE; releases are immutable, publish a new PATCH" >&2
+        exit 1
+    fi
 fi
 
 NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
