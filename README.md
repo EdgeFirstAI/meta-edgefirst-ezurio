@@ -14,7 +14,7 @@ The image, release identity and SWUpdate signing shared by every Ezurio board.
 
 `image-edgefirst` follows Ezurio's `image-summitsom-weston` and produces the same outputs with the same A/B SWUpdate layout: a `.swu` on every board, and on the i.MX boards also `.wic.bz2` and `.wic.bmap`. It replaces `packagegroup-summit-dvk` and `packagegroup-summit-camera` (which pull in all of GStreamer) with `packagegroup-edgefirst-runtime`, which each family layer defines. GStreamer, NNStreamer and ONNX are not installed.
 
-`edgefirst-persist-root` bind-mounts `/perm/root` over root's home directory at boot, so it survives updates, including `~/.ssh/authorized_keys`; an update otherwise resets everything under `/rw`. The first time, it copies the image's home directory there and then the home directory from the other slot's `/rw`, which still holds the release that ran before the update.
+`edgefirst-persist-root` bind-mounts `/perm/root` over root's home directory at boot, so it survives updates, including `~/.ssh/authorized_keys`; an update otherwise resets everything under `/rw`. The first time, it copies root's home as the release in the other slot saw it (that slot's root filesystem with its `/rw` changes, which the update left in place), then the current home on top. If that copy fails, root's home stays in `/rw` for that boot and the copy is tried again on the next boot.
 
 `summit-update` installs the EdgeFirst root certificate for SWUpdate on signed builds, and `os-release` names the image as an EdgeFirst build through Ezurio's machine overrides.
 
