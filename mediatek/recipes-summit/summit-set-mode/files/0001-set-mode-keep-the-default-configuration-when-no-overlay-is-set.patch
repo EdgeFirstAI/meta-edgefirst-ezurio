@@ -1,0 +1,21 @@
+From: Sébastien Taylor <sebastien@au-zone.com>
+Subject: [PATCH] set-mode: keep the default configuration when no overlay is set
+
+Store conf as the default configuration alone when no overlay is
+selected, instead of an empty value, so an update carries the selection
+over to the new slot.
+
+Upstream-Status: Pending
+Signed-off-by: Sébastien Taylor <sebastien@au-zone.com>
+---
+--- a/set-mode
++++ b/set-mode
+@@ -140,7 +140,7 @@
+ for _n in ${overlay_names} ; do
+     conf="${conf}#${prefix}-${_n}.dtbo"
+ done
+-[ -z "${conf}" ] || conf="#${default}${conf}"
++conf="#${default}${conf}"
+ 
+ # Verify that requested configuration is different from current one
+ [ "${cconf}" != "${conf}" ] || die 'Configuration already set'

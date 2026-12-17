@@ -1,0 +1,35 @@
+#!/bin/sh
+# Gives a network interface whose address the kernel chose at random a stable,
+# locally administered unicast address derived from the eMMC CID and the
+# interface's device path. Interfaces with any other address, and interfaces
+# without a device, are left alone.
+#
+#   edgefirst-stable-mac IFACE
+#
+# DRY_RUN=1 prints the address instead of setting it. SYSFS_ROOT prefixes /sys.
+
+iface=${1:?usage: edgefirst-stable-mac IFACE}
+sys="${SYSFS_ROOT:-}/sys"
+
+[ "$(cat "$sys/class/net/$iface/addr_assign_type" 2>/dev/null)" = 1 ] || exit 0
+
+cid=
+for dev in "$sys"/block/mmcblk*/device; do
+    if [ "$(cat "$dev/type" 2>/dev/null)" = MMC ]; then
+        cid=$(cat "$dev/cid" 2>/dev/null)
+        break
+    fi
+done
+[ -n "$cid" ] || exit 0
+
+[ -e "$sys/class/net/$iface/device" ] || exit 0
+devpath=$(basename "$(readlink -f "$sys/class/net/$iface/device")")
+hash=$(printf '%s %s' "$cid" "$devpath" | sha256sum | cut -c1-12)
+first=$(( (0x$(echo "$hash" | cut -c1-2) & 0xfc) | 0x02 ))
+mac=$(printf '%02x' "$first")$(echo "$hash" | cut -c3-12 | sed 's/../:&/g')
+
+if [ -n "${DRY_RUN:-}" ]; then
+    echo "$mac"
+else
+    ip link set dev "$iface" address "$mac"
+fi

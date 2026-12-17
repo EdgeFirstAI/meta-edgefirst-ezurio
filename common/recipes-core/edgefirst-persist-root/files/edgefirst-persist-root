@@ -1,0 +1,26 @@
+#!/bin/sh
+# Bind-mounts /perm/root over root's home directory, copying the current home
+# directory to /perm/root the first time. If that copy fails, root's home
+# stays in /rw for this boot and the copy is tried again on the next boot.
+
+set -e
+
+home=@ROOT_HOME@
+dir=/perm/root
+
+if [ ! -d "$dir" ]; then
+    rm -rf "$dir.new"
+    if cp -a "$home" "$dir.new"; then
+        chmod 0700 "$dir.new"
+        sync
+        mv "$dir.new" "$dir"
+        sync
+    else
+        rm -rf "$dir.new"
+        echo "edgefirst-persist-root: could not copy root's home to $dir; keeping it in /rw for this boot" >&2
+        exit 0
+    fi
+fi
+
+mount --bind "$dir" "$home"
+mount -o remount,bind,exec "$home"

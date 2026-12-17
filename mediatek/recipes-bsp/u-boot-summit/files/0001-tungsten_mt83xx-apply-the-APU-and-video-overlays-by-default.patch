@@ -1,0 +1,19 @@
+From: Sébastien Taylor <sebastien@au-zone.com>
+Subject: [PATCH] tungsten_mt83xx: apply the APU and video overlays by default
+
+Set conf to the Tungsten700 DVK configuration with the APUSYS and video
+codec overlays, so the NPU and the hardware video codecs are available
+without changing the environment.
+
+Upstream-Status: Inappropriate [EdgeFirst configuration]
+Signed-off-by: Sébastien Taylor <sebastien@au-zone.com>
+---
+ board/summit/tungsten_mt83xx/tungsten_mt83xx.env | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/board/summit/tungsten_mt83xx/tungsten_mt83xx.env b/board/summit/tungsten_mt83xx/tungsten_mt83xx.env
+--- a/board/summit/tungsten_mt83xx/tungsten_mt83xx.env
++++ b/board/summit/tungsten_mt83xx/tungsten_mt83xx.env
+@@ -1 +1,2 @@
+ #include <env/summit/common.env>
++conf=#conf-tungsten-mt8390-smarc-dvk.dtb#conf-tungsten-mt8390-smarc-apusys.dtbo#conf-tungsten-mt8390-smarc-video.dtbo

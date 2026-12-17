@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-- The repository holds one layer per silicon family: `common/` (`edgefirst-ezurio-common`, SWUpdate signing), `imx/` (`edgefirst-ezurio-imx`, the Nitrogen SMARC content) and `mediatek/` (`edgefirst-ezurio-mediatek`, the Tungsten700 SMARC U-Boot appends). The `edgefirst-ezurio` collection is gone.
+- `image-edgefirst` is in `common/` and builds for the Tungsten700 SMARC: the NPU and video codecs are on by default, Ethernet comes back after a reboot, the SoC Ethernet port has a stable MAC address, and there is no wic image.
+- On every Ezurio board, `/root` survives updates and SWUpdate verifies packages with CMS only.
+- The repository holds one layer per silicon family: `common/` (`edgefirst-ezurio-common`, SWUpdate signing), `imx/` (`edgefirst-ezurio-imx`, the Nitrogen SMARC content) and `mediatek/` (`edgefirst-ezurio-mediatek`, the Tungsten700 SMARC on EZ BSP 5.0.107.1). The `edgefirst-ezurio` collection is gone.
 - The `imx/` layer depends on `meta-edgefirst-imx/ara2`, which provides NXP's Ara-2 runtime 3.0 that the image installs.
 - The image signing settings are in `edgefirst-swupdate-signing.bbclass`.
 - The Neutron rproc and mailbox patches come from `meta-edgefirst-imx`; the headless DRM recipe and kernel fragment, the OpenVX header packaging and the `kernel-module-imx-gpu-viv` QA change moved there too.
