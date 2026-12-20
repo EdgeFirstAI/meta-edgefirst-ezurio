@@ -1,0 +1,21 @@
+From: Sébastien Taylor <sebastien@au-zone.com>
+Subject: [PATCH] tungsten-mt8390-smarc: enable the GPU without a display
+
+The GPU node is disabled in the module device tree and enabled only by
+the display overlays. Enable it in the module device tree so the GPU is
+available on a board without a display, whatever overlays are applied.
+
+Upstream-Status: Pending
+Signed-off-by: Sébastien Taylor <sebastien@au-zone.com>
+---
+--- a/dts/tungsten-mt8390-smarc.dtsi
++++ b/dts/tungsten-mt8390-smarc.dtsi
+@@ -369,7 +369,7 @@
+ 
+ &gpu {
+ 	mali-supply = <&mt6359_vproc2_buck_reg>;
+-	status = "disabled";
++	status = "okay";
+ 
+ 	power_model@0 {
+ 		compatible = "arm,mali-simple-power-model";
