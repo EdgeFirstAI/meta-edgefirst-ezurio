@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- On the Tungsten700 SMARC the GPU is enabled without a display, and `publish-release.sh` refuses to publish a version that already exists.
 - `image-edgefirst` is in `common/` and builds for the Tungsten700 SMARC: the NPU and video codecs are on by default, Ethernet comes back after a reboot, the SoC Ethernet port has a stable MAC address, and there is no wic image.
 - On every Ezurio board, `/root` survives updates and SWUpdate verifies packages with CMS only.
 - On every Ezurio board the SSH host key survives updates, and the image has `bash`, `git`, `ldd` and `ldconfig`.
